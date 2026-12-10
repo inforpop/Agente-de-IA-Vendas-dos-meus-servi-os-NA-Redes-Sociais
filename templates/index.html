@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agente de IA · Vendas nas Redes Sociais — Pedro Paulo Ribeiro</title>
+<!-- Chart.js 4.4.1 (MIT) servido localmente: o dashboard não depende de CDN -->
+<script src="{{ url_for('static', filename='js/chart.umd.js') }}"></script>
+<style>
+  :root{
+    --bg:#f4f6fb; --card:#fff; --ink:#1b2333; --muted:#5d6b82; --line:#e3e8f1;
+    --navy:#14213d; --classico:#0f8b8d; --classico-l:#e2f4f4; --quantico:#6a3fc8; --quantico-l:#efe9fb;
+    --ouro:#f2b705;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:linear-gradient(120deg,#0d1730,#1e3a6e);color:#fff;padding:22px 24px 18px}
+  .topo{max-width:1240px;margin:0 auto;display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+  .topo img{width:430px;max-width:100%;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+  .titulo{flex:1;min-width:300px}
+  .titulo h1{margin:0 0 6px;font-size:26px;line-height:1.25}
+  .titulo p.sub{margin:0 0 14px;color:#c9d6f0;font-size:14.5px}
+  .contatos{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:10px;
+    padding:12px 16px;font-size:14px;line-height:1.75}
+  .contatos b{color:var(--ouro)}
+  .contatos a{color:#fff;text-decoration:none;border-bottom:1px dotted #9fb6e3}
+  .contatos a:hover{color:var(--ouro)}
+  nav{max-width:1240px;margin:0 auto;display:flex;gap:8px;padding:18px 24px 0}
+  nav button{border:0;padding:12px 22px;border-radius:10px 10px 0 0;font-size:15px;font-weight:600;cursor:pointer;
+    background:#dde3ee;color:var(--muted)}
+  nav button.ativo[data-aba="classico"]{background:var(--classico);color:#fff}
+  nav button.ativo[data-aba="quantico"]{background:var(--quantico);color:#fff}
+  main{max-width:1240px;margin:0 auto;padding:0 24px 40px}
+  .aba{display:none;border-top:4px solid var(--classico);padding-top:20px}
+  .aba.ativa{display:block}
+  #quantico{border-top-color:var(--quantico)}
+  .grade{display:grid;gap:16px}
+  .g4{grid-template-columns:repeat(4,1fr)} .g2{grid-template-columns:repeat(2,1fr)} .g3{grid-template-columns:repeat(3,1fr)}
+  @media(max-width:900px){.g4,.g3{grid-template-columns:repeat(2,1fr)} .g2{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .card h3{margin:0 0 4px;font-size:16px}
+  .card p.nota{margin:0 0 12px;color:var(--muted);font-size:13px;line-height:1.5}
+  .kpi .v{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+  .kpi .r{color:var(--muted);font-size:13px}
+  #classico .kpi .v{color:var(--classico)} #quantico .kpi .v{color:var(--quantico)}
+  .sec{margin:26px 0 12px;font-size:18px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600;background:#f8fafc}
+  .tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:12px;background:var(--classico-l);color:#0b5f61}
+  .score{font-weight:700;font-variant-numeric:tabular-nums}
+  .resp{color:#33415c;font-size:12.5px}
+  textarea,input,select{width:100%;padding:10px;border:1px solid #cfd7e6;border-radius:8px;font:inherit;font-size:14px}
+  textarea{min-height:84px;resize:vertical}
+  label{font-size:13px;color:var(--muted);display:block;margin:8px 0 4px}
+  .btn{margin-top:12px;border:0;border-radius:8px;padding:10px 18px;font-weight:600;cursor:pointer;color:#fff;background:var(--classico)}
+  .saida{margin-top:12px;background:#f8fafc;border:1px dashed #cfd7e6;border-radius:8px;padding:12px;font-size:14px;
+    white-space:pre-wrap;min-height:60px}
+  .mapa td{text-align:center;font-weight:600;font-variant-numeric:tabular-nums;border:2px solid #fff;border-radius:6px}
+  .linha2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .ok{color:#0a7d3c;font-weight:700} .nok{color:#b4372f;font-weight:700}
+  .qbox{background:var(--quantico-l);border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.6;color:#3b2a68}
+  code{background:#eef1f7;padding:1px 5px;border-radius:4px;font-size:12.5px}
+  footer{text-align:center;color:var(--muted);font-size:12.5px;padding:20px}
+  .carregando{color:var(--muted);padding:30px;text-align:center}
+  canvas{max-height:300px}
+</style>
+</head>
+<body>
+<header>
+  <div class="topo">
+    <img src="{{ url_for('static', filename='img/cabecalho.png') }}"
+         alt="Diploma de Graduação em Ciência de Dados (UNINASSAU) e os valores Qualidade, Agilidade e Simplicidade">
+    <div class="titulo">
+      <h1>🤖 Agente de IA — Vendas dos meus serviços de Desenvolvedor de Sistemas e Cientista de Dados nas Redes Sociais</h1>
+      <p class="sub">Classifica mensagens, pontua leads, redige respostas e posts e otimiza a estratégia — em Computação Clássica e Quântica.</p>
+      <div class="contatos">
+        📞 <b>Meus Contatos:</b> <a href="https://www.inforpop.com" target="_blank">www.inforpop.com</a><br>
+        📱 <b>WhatsApp:</b> <a href="https://wa.me/5521999618643" target="_blank">55 21 99961-8643</a><br>
+        ✉️ <b>Email:</b> <a href="mailto:inforpop@hotmail.com">inforpop@hotmail.com</a><br>
+        🔗 <b>LinkedIn:</b> <a href="https://www.linkedin.com/in/pedro-paulo-ribeiro-pcd-1451498/" target="_blank">Pedro Paulo Ribeiro</a>
+        (https://www.linkedin.com/in/pedro-paulo-ribeiro-pcd-1451498/)
+      </div>
+    </div>
+  </div>
+</header>
+
+<nav>
+  <button class="ativo" data-aba="classico">🖥️ Computação Clássica</button>
+  <button data-aba="quantico">⚛️ Computação Quântica</button>
+</nav>
+
+<main>
+<!-- ======================= ABA CLÁSSICA ======================= -->
+<section id="classico" class="aba ativa">
+  <div id="c-carregando" class="carregando">Carregando o agente clássico…</div>
+  <div id="c-conteudo" style="display:none">
+    <div class="grade g4">
+      <div class="card kpi"><div class="r">Interações analisadas</div><div class="v" id="k-total"></div><div class="r">comentários e DMs nas 5 redes</div></div>
+      <div class="card kpi"><div class="r">Leads quentes</div><div class="v" id="k-quentes"></div><div class="r">probabilidade de conversão ≥ 60%</div></div>
+      <div class="card kpi"><div class="r">Classificador de intenção</div><div class="v" id="k-int"></div><div class="r">acurácia (validação cruzada 5-fold)</div></div>
+      <div class="card kpi"><div class="r">Modelo de conversão</div><div class="v" id="k-auc"></div><div class="r" id="k-auc-r"></div></div>
+    </div>
+
+    <h2 class="sec">Desempenho por rede social</h2>
+    <div class="grade g2">
+      <div class="card"><h3>Leads e conversões por rede</h3><p class="nota">Volume de interações e quantas viraram clientes.</p><canvas id="ch-redes"></canvas></div>
+      <div class="card"><h3>Funil de vendas do agente</h3><p class="nota">Da interação na rede até a conversão.</p><canvas id="ch-funil"></canvas></div>
+    </div>
+
+    <div class="grade g2" style="margin-top:16px">
+      <div class="card"><h3>Intenção das mensagens</h3><p class="nota">TF-IDF (n-gramas de caracteres) + Regressão Logística.</p><canvas id="ch-int"></canvas></div>
+      <div class="card"><h3>O que mais pesa na conversão</h3><p class="nota">Coeficientes padronizados da Regressão Logística (positivo = aumenta a chance).</p><canvas id="ch-imp"></canvas></div>
+    </div>
+
+    <h2 class="sec">Melhores horários para postar</h2>
+    <div class="card">
+      <p class="nota">Índice = taxa de conversão × engajamento médio em cada faixa. Melhor horário: <b id="melhor-h"></b>. Essa mesma matriz de 16 posições é buscada pelo algoritmo de Grover na aba quântica.</p>
+      <table class="mapa" id="mapa"></table>
+    </div>
+
+    <h2 class="sec">Fila priorizada do agente (próximas respostas)</h2>
+    <div class="card" style="overflow-x:auto">
+      <p class="nota">Leads ordenados pela probabilidade de conversão, com a resposta já redigida pelo agente.</p>
+      <table><thead><tr><th>Lead</th><th>Rede</th><th>Mensagem</th><th>Intenção / Serviço</th><th>Score</th><th>Resposta sugerida</th></tr></thead>
+      <tbody id="fila"></tbody></table>
+    </div>
+
+    <h2 class="sec">Use o agente</h2>
+    <div class="grade g2">
+      <div class="card">
+        <h3>💬 Responder uma mensagem</h3>
+        <p class="nota">Cole um comentário ou DM recebido. O agente detecta a intenção, o serviço e redige a resposta. <span id="llm-status"></span></p>
+        <div class="linha2">
+          <div><label>Nome do contato</label><input id="r-nome" placeholder="Ex.: Ana Lima"></div>
+          <div><label>Rede</label><select id="r-rede">{% for r in redes %}<option>{{ r }}</option>{% endfor %}</select></div>
+        </div>
+        <label>Mensagem recebida</label>
+        <textarea id="r-msg">Boa tarde! Quanto custa um dashboard para acompanhar as vendas da minha loja?</textarea>
+        <button class="btn" onclick="responder()">Analisar e responder</button>
+        <div class="saida" id="r-saida">A resposta aparece aqui.</div>
+      </div>
+      <div class="card">
+        <h3>📣 Gerar post de divulgação</h3>
+        <p class="nota">O agente adapta formato, tamanho e hashtags a cada rede, sempre com seus contatos.</p>
+        <div class="linha2">
+          <div><label>Rede</label><select id="p-rede">{% for r in redes %}<option>{{ r }}</option>{% endfor %}</select></div>
+          <div><label>Serviço</label><select id="p-serv">{% for k, n in servicos.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div>
+        </div>
+        <label>Tom</label>
+        <select id="p-tom"><option>profissional</option><option>inspirador</option><option>didático</option><option>descontraído</option></select>
+        <button class="btn" onclick="gerarPost()">Gerar post</button>
+        <div class="saida" id="p-saida">O post aparece aqui.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= ABA QUÂNTICA ======================= -->
+<section id="quantico" class="aba">
+  <div id="q-carregando" class="carregando">Simulando os circuitos quânticos…</div>
+  <div id="q-conteudo" style="display:none">
+    <div class="grade g4">
+      <div class="card kpi"><div class="r">Grover · melhores horários</div><div class="v" id="qk-grover"></div><div class="r" id="qk-grover-r"></div></div>
+      <div class="card kpi"><div class="r">VQC · acurácia no teste</div><div class="v" id="qk-vqc"></div><div class="r" id="qk-vqc-r"></div></div>
+      <div class="card kpi"><div class="r">QAOA · prob. da solução ótima</div><div class="v" id="qk-qaoa"></div><div class="r" id="qk-qaoa-r"></div></div>
+      <div class="card kpi"><div class="r">Qubits simulados</div><div class="v">4 · 4 · 5</div><div class="r">Grover · VQC · QAOA (vetor de estado exato)</div></div>
+    </div>
+
+    <h2 class="sec">1 · Algoritmo de Grover — busca dos melhores horários para postar</h2>
+    <div class="grade g2">
+      <div class="card">
+        <h3>Distribuição após as iterações ótimas</h3>
+        <p class="nota">4 qubits representam os 16 horários. O oráculo inverte a fase dos 2 melhores; o difusor amplifica essas amplitudes.</p>
+        <canvas id="ch-grover"></canvas>
+      </div>
+      <div class="card">
+        <h3>Probabilidade de sucesso por iteração</h3>
+        <p class="nota">A probabilidade oscila: o pico ocorre em ⌊π/4·√(N/M)⌋ iterações. Depois disso, Grover "passa do ponto".</p>
+        <canvas id="ch-grover-it"></canvas>
+        <div class="qbox" id="grover-txt" style="margin-top:10px"></div>
+      </div>
+    </div>
+
+    <h2 class="sec">2 · VQC — Classificador Quântico Variacional de leads</h2>
+    <div class="grade g2">
+      <div class="card">
+        <h3>Treino do circuito</h3>
+        <p class="nota">Cada feature vira um ângulo RY em um qubit; camada variacional RY·RZ + anel de CNOTs; leitura de ⟨Z⟩ dos 4 qubits.
+          Gradientes pela regra de <i>parameter-shift</i>, otimizador Adam.</p>
+        <canvas id="ch-vqc"></canvas>
+      </div>
+      <div class="card">
+        <h3>Comparação justa com o clássico</h3>
+        <p class="nota">Mesma divisão treino/teste do modelo clássico.</p>
+        <canvas id="ch-vqc-cmp"></canvas>
+        <div class="qbox" id="vqc-txt" style="margin-top:10px"></div>
+      </div>
+    </div>
+
+    <h2 class="sec">3 · QAOA — em quais redes investir as horas da semana</h2>
+    <div class="grade g2">
+      <div class="card">
+        <h3>Estados mais prováveis</h3>
+        <p class="nota">5 qubits = 5 redes (1 = investir). Custo: −leads esperados + penalidade por estourar o orçamento de horas.</p>
+        <canvas id="ch-qaoa"></canvas>
+      </div>
+      <div class="card">
+        <h3>Solução recomendada</h3>
+        <div id="qaoa-txt"></div>
+        <table style="margin-top:10px"><thead><tr><th>Rede</th><th>Horas/semana</th><th>Valor (leads esperados, normalizado)</th></tr></thead><tbody id="qaoa-tab"></tbody></table>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Sobre a simulação</h3>
+      <p class="nota" style="margin:0">Os circuitos rodam num simulador de vetor de estado em NumPy (exato, sem ruído), usando só portas padrão
+        (H, RY, RZ, RX, CNOT e fases diagonais), por isso podem ser levados para Qiskit/IBM Quantum sem mudar a lógica. Em problemas deste tamanho,
+        o computador clássico ainda resolve tudo por força bruta: a aba mostra <b>como</b> os algoritmos quânticos atacam cada etapa do agente de vendas
+        e compara os resultados com honestidade.</p>
+    </div>
+  </div>
+</section>
+</main>
+<footer>Pedro Paulo Ribeiro · Desenvolvedor de Sistemas desde 1987 · Cientista de Dados · Qualidade · Agilidade · Simplicidade</footer>
+
+<script>
+const CL = '#0f8b8d', CL2 = '#7cc8c9', QU = '#6a3fc8', QU2 = '#b9a2ea', CINZA = '#c3cad8', OURO = '#f2b705';
+Chart.defaults.font.family = '"Segoe UI",Roboto,Arial,sans-serif';
+Chart.defaults.color = '#5d6b82';
+const pct = v => (v * 100).toFixed(1).replace('.', ',') + '%';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.remove('ativo'));
+  document.querySelectorAll('.aba').forEach(x => x.classList.remove('ativa'));
+  b.classList.add('ativo'); document.getElementById(b.dataset.aba).classList.add('ativa');
+  if (b.dataset.aba === 'quantico') carregarQuantico();
+});
+
+function barra(id, labels, datasets, opts = {}) {
+  return new Chart(document.getElementById(id), {type: 'bar', data: {labels, datasets},
+    options: Object.assign({responsive: true, plugins: {legend: {display: datasets.length > 1}},
+      scales: {x: {grid: {display: false}}, y: {grid: {color: '#eef1f6'}, beginAtZero: true}}}, opts)});
+}
+
+// ---------------- CLÁSSICO ----------------
+fetch('/api/classico').then(r => r.json()).then(d => {
+  document.getElementById('k-total').textContent = d.total_leads;
+  document.getElementById('k-quentes').textContent = d.leads_quentes;
+  document.getElementById('k-int').textContent = pct(d.acuracia_intencao);
+  document.getElementById('k-auc').textContent = 'AUC ' + d.metricas_conversao.auc.toFixed(2).replace('.', ',');
+  document.getElementById('k-auc-r').textContent = 'acurácia ' + pct(d.metricas_conversao.acuracia) + ' em ' + d.metricas_conversao.n_teste + ' leads de teste';
+  document.getElementById('llm-status').innerHTML = d.llm
+    ? '<b>LLM ativo</b> (' + esc(d.modelo_llm) + ').'
+    : 'Usando modelos internos (defina <code>ANTHROPIC_API_KEY</code> para ativar o LLM).';
+
+  const redes = Object.keys(d.por_rede);
+  barra('ch-redes', redes, [
+    {label: 'Leads', data: redes.map(r => d.por_rede[r].leads), backgroundColor: CL2, borderRadius: 4},
+    {label: 'Conversões', data: redes.map(r => d.por_rede[r].conversoes), backgroundColor: CL, borderRadius: 4}]);
+  const f = Object.keys(d.funil);
+  barra('ch-funil', f, [{data: f.map(k => d.funil[k]), backgroundColor: [CINZA, CL2, CL, OURO], borderRadius: 4}],
+    {indexAxis: 'y', scales: {x: {grid: {color: '#eef1f6'}}, y: {grid: {display: false}}}});
+  const it = Object.keys(d.por_intencao);
+  barra('ch-int', it, [{data: it.map(k => d.por_intencao[k]), backgroundColor: CL, borderRadius: 4}]);
+  barra('ch-imp', d.importancia.map(x => x.feature), [{data: d.importancia.map(x => x.peso),
+    backgroundColor: d.importancia.map(x => x.peso >= 0 ? CL : '#d0646b'), borderRadius: 4}],
+    {indexAxis: 'y', scales: {x: {grid: {color: '#eef1f6'}}, y: {grid: {display: false}}}});
+
+  // mapa de calor
+  const H = d.horarios, mx = Math.max(...H.matriz.flat());
+  let html = '<tr><th></th>' + H.periodos.map(p => `<th style="text-align:center">${p}</th>`).join('') + '</tr>';
+  H.matriz.forEach((linha, i) => {
+    html += `<tr><th>${H.dias[i]}</th>` + linha.map(v => {
+      const a = v / mx; return `<td style="background:rgba(15,139,141,${0.08 + a * 0.85});color:${a > .55 ? '#fff' : '#1b2333'}">${v.toFixed(2).replace('.', ',')}</td>`;
+    }).join('') + '</tr>';
+  });
+  document.getElementById('mapa').innerHTML = html;
+  document.getElementById('melhor-h').textContent = H.melhor;
+
+  document.getElementById('fila').innerHTML = d.fila.map(l => `<tr>
+    <td><b>${esc(l.nome)}</b><br><span style="color:#5d6b82">${esc(l.cargo)}</span></td><td>${esc(l.rede)}</td>
+    <td>"${esc(l.mensagem)}"</td><td><span class="tag">${esc(l.intencao)}</span><br>${esc(l.servico)}</td>
+    <td class="score">${pct(l.score)}</td><td class="resp">${esc(l.resposta)}</td></tr>`).join('');
+
+  document.getElementById('c-carregando').style.display = 'none';
+  document.getElementById('c-conteudo').style.display = 'block';
+});
+
+function responder() {
+  const s = document.getElementById('r-saida'); s.textContent = 'Analisando…';
+  fetch('/api/responder', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({
+    mensagem: document.getElementById('r-msg').value, nome: document.getElementById('r-nome').value,
+    rede: document.getElementById('r-rede').value})}).then(r => r.json()).then(d => {
+      if (d.erro) { s.textContent = d.erro; return; }
+      const probs = Object.entries(d.probabilidades).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}: ${pct(v)}`).join(' · ');
+      s.innerHTML = `<b>Intenção:</b> ${esc(d.intencao_nome)} &nbsp;|&nbsp; <b>Serviço:</b> ${esc(d.servico)} &nbsp;|&nbsp; <b>Prioridade:</b> ${esc(d.prioridade)}\n`
+        + `<span style="color:#5d6b82;font-size:12px">${esc(probs)}</span>\n\n${esc(d.resposta)}\n\n<span style="color:#5d6b82;font-size:12px">Fonte: ${esc(d.fonte)}</span>`;
+    });
+}
+function gerarPost() {
+  const s = document.getElementById('p-saida'); s.textContent = 'Gerando…';
+  fetch('/api/post', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({
+    rede: document.getElementById('p-rede').value, servico: document.getElementById('p-serv').value,
+    tom: document.getElementById('p-tom').value})}).then(r => r.json()).then(d => {
+      s.innerHTML = esc(d.post) + `\n\n<span style="color:#5d6b82;font-size:12px">${d.post.length} caracteres · Fonte: ${esc(d.fonte)}</span>`;
+    });
+}
+
+// ---------------- QUÂNTICO ----------------
+let quanticoOk = false;
+function carregarQuantico() {
+  if (quanticoOk) return; quanticoOk = true;
+  fetch('/api/quantico').then(r => r.json()).then(d => {
+    const g = d.grover, v = d.vqc, q = d.qaoa;
+    document.getElementById('qk-grover').textContent = pct(g.prob_sucesso);
+    document.getElementById('qk-grover-r').textContent = `com ${g.iteracoes_otimas} iterações (aleatório: 12,5%)`;
+    document.getElementById('qk-vqc').textContent = pct(v.acuracia_teste);
+    document.getElementById('qk-vqc-r').textContent = `${v.qubits} qubits · ${v.parametros} parâmetros · AUC ${v.auc_teste.toFixed(2).replace('.', ',')}`;
+    document.getElementById('qk-qaoa').textContent = pct(q.prob_otimo);
+    document.getElementById('qk-qaoa-r').textContent = `p = ${q.camadas_p} camadas (aleatório: ${pct(q.prob_aleatoria)})`;
+
+    const marc = new Set(g.marcados);
+    barra('ch-grover', g.rotulos.map((r, i) => g.estados[i]), [{data: g.probabilidades,
+      backgroundColor: g.rotulos.map(r => marc.has(r) ? QU : QU2), borderRadius: 3}],
+      {plugins: {legend: {display: false}, tooltip: {callbacks: {title: c => g.rotulos[c[0].dataIndex] + ' |' + g.estados[c[0].dataIndex] + '⟩'}}}});
+    new Chart(document.getElementById('ch-grover-it'), {type: 'line', data: {
+      labels: g.historico_sucesso.map((_, i) => i),
+      datasets: [{data: g.historico_sucesso, borderColor: QU, backgroundColor: QU, tension: .3, pointRadius: 5}]},
+      options: {plugins: {legend: {display: false}}, scales: {y: {min: 0, max: 1, grid: {color: '#eef1f6'}},
+        x: {title: {display: true, text: 'iterações de Grover'}, grid: {display: false}}}}});
+    document.getElementById('grover-txt').innerHTML = `Horários marcados pelo oráculo: <b>${g.marcados.join(' e ')}</b>. `
+      + `Após ${g.iteracoes_otimas} iterações, medir o registrador devolve um deles com ${pct(g.prob_sucesso)} de chance `
+      + `(em 1.024 medições simuladas: ${g.marcados.map(m => g.contagens_1024_shots[g.rotulos.indexOf(m)]).join(' + ')}). `
+      + `Uma busca clássica sem estrutura precisaria, em média, de ~${String(g.consultas_classicas_media).replace('.', ',')} consultas.`;
+
+    new Chart(document.getElementById('ch-vqc'), {type: 'line', data: {labels: v.curva.map(c => c.epoca), datasets: [
+      {label: 'Perda (log-loss)', data: v.curva.map(c => c.perda), borderColor: QU, yAxisID: 'y', tension: .3},
+      {label: 'Acurácia no treino', data: v.curva.map(c => c.acuracia), borderColor: OURO, yAxisID: 'y1', tension: .3}]},
+      options: {scales: {y: {position: 'left', grid: {color: '#eef1f6'}}, y1: {position: 'right', min: 0.4, max: 1, grid: {display: false}},
+        x: {title: {display: true, text: 'época'}, grid: {display: false}}}}});
+    barra('ch-vqc-cmp', ['VQC (4 qubits)', 'Reg. Logística (mesmas 4 features)', 'Reg. Logística (todas as features)', 'Chute da classe majoritária'],
+      [{label: 'Acurácia', data: [v.acuracia_teste, v.acuracia_lr_mesmas_features, v.acuracia_classica_completa, v.baseline_maioria],
+        backgroundColor: [QU, CL2, CL, CINZA], borderRadius: 4}], {scales: {y: {min: 0, max: 1}, x: {grid: {display: false}}}});
+    document.getElementById('vqc-txt').innerHTML = `Features (1 por qubit): <b>${v.features.join(', ')}</b>. `
+      + `O VQC chega a ${pct(v.acuracia_teste)} (AUC ${v.auc_teste.toFixed(2)}) contra ${pct(v.acuracia_lr_mesmas_features)} `
+      + `(AUC ${v.auc_lr_mesmas_features.toFixed(2)}) da regressão logística com as mesmas features. `
+      + `Com tão poucos dados, o clássico ainda empata ou vence; o VQC demonstra o pipeline pronto para hardware quântico.`;
+
+    barra('ch-qaoa', q.top_estados.map(e => '|' + e.bits + '⟩'), [{data: q.top_estados.map(e => e.prob),
+      backgroundColor: q.top_estados.map(e => e.bits === q.solucao_otima_forca_bruta.bits ? QU : QU2), borderRadius: 3}],
+      {plugins: {legend: {display: false}, tooltip: {callbacks: {afterLabel: c => {
+        const e = q.top_estados[c.dataIndex]; return [e.redes.join(', ') || '(nenhuma)', e.horas + ' h/semana · valor ' + e.valor]; }}}}});
+    const s = q.solucao_qaoa, o = q.solucao_otima_forca_bruta;
+    document.getElementById('qaoa-txt').innerHTML = `<div class="qbox">Orçamento: <b>${q.orcamento_horas} h/semana</b>. `
+      + `Estado mais provável do QAOA: <b>|${s.bits}⟩ → ${s.redes.join(', ')}</b> (${s.horas} h, valor ${s.valor}). `
+      + `Ótimo por força bruta: |${o.bits}⟩ → ${o.redes.join(', ')}. `
+      + (q.acertou ? '<span class="ok">✔ O QAOA encontrou a solução ótima</span>' : '<span class="nok">✘ O QAOA não chegou ao ótimo nesta execução</span>')
+      + ` — probabilidade ${pct(q.prob_otimo)}, contra ${pct(q.prob_aleatoria)} de um sorteio aleatório.<br>`
+      + `γ = [${q.parametros.gamma.join(', ')}] · β = [${q.parametros.beta.join(', ')}]</div>`;
+    document.getElementById('qaoa-tab').innerHTML = q.redes.map((r, i) => `<tr><td>${s.redes.includes(r) ? '✅' : '⬜'} ${r}</td>`
+      + `<td>${q.horas[i]}</td><td>${q.valor_normalizado[i]}</td></tr>`).join('');
+
+    document.getElementById('q-carregando').style.display = 'none';
+    document.getElementById('q-conteudo').style.display = 'block';
+  });
+}
+</script>
+</body>
+</html>

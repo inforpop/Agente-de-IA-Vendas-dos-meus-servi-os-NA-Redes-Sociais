@@ -1,0 +1,6 @@
+Flask>=3.0
+gunicorn>=22.0
+numpy>=2.0
+scipy>=1.13
+scikit-learn>=1.5
+anthropic>=0.40
